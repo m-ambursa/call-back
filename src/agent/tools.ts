@@ -117,6 +117,7 @@ export interface ToolContext {
   trader: { id: string; phone: string };
   limits: ReminderLimits;
   now: Date;
+  remindersEnabled: boolean;
 }
 
 const error = (message: string): Outcome => ({ kind: "error", message });
@@ -296,6 +297,9 @@ export async function runTool(ctx: ToolContext, tool: string, raw: unknown): Pro
     }
 
     case "make_reminder_call": {
+      if (!ctx.remindersEnabled) {
+        return { kind: "say", text: "I can't place reminder calls from this line yet." };
+      }
       const input = parsed.data as z.infer<typeof inputs.make_reminder_call>;
       const found = await findCustomer(ctx, input.customer_name, input.customer_id);
       if ("outcome" in found) return found.outcome;

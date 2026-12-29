@@ -16,6 +16,34 @@ function positive(name: string, fallback: number): number {
   return value;
 }
 
+export function loadServerConfig() {
+  const required = (name: string): string => {
+    const value = process.env[name];
+    if (!value) throw new Error(`${name} is not set. See .env.example.`);
+    return value;
+  };
+  const publicUrl = required("PUBLIC_BASE_URL").replace(/\/+$/, "");
+  if (!publicUrl.startsWith("https://")) throw new Error("PUBLIC_BASE_URL must start with https://");
+  return {
+    ...loadConfig(),
+    port: positive("PORT", 3000),
+    twilio: {
+      accountSid: required("TWILIO_ACCOUNT_SID"),
+      authToken: required("TWILIO_AUTH_TOKEN"),
+      publicUrl,
+    },
+    voice: {
+      language: process.env.VOICE_LANGUAGE || "en-US",
+      voice: process.env.VOICE_ID || undefined,
+      silenceMs: positive("SILENCE_SECONDS", 8) * 1000,
+      maxSeconds: positive("MAX_INBOUND_CALL_SECONDS", 600),
+    },
+    demo: { enrol: process.env.DEMO_ENROL === "true", maxTraders: positive("DEMO_MAX_TRADERS", 50) },
+  };
+}
+
+export type ServerConfig = ReturnType<typeof loadServerConfig>;
+
 export function loadConfig() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");

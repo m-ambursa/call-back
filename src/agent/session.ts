@@ -17,6 +17,8 @@ export interface Deps {
   limits: ReminderLimits;
   clock: () => Date;
   log?: (message: string) => void;
+  /** False where calls to debtors cannot be placed yet. */
+  remindersEnabled?: boolean;
 }
 
 const HELP = "Tell me a sale, a debt or a payment, or ask who owes you.";
@@ -78,6 +80,7 @@ export class TraderSession {
   async hear(text: string): Promise<Turn> {
     this.silences = 0;
     if (this.needsPin) return this.checkPin(text);
+    if (!text.trim() && !this.waiting) return { say: "Sorry, I didn't catch that. Please say it again." };
 
     let note = "";
     if (this.waiting) {
@@ -213,7 +216,13 @@ export class TraderSession {
             continue;
           }
           const outcome = await runTool(
-            { db: this.deps.db, trader: this.trader, limits: this.deps.limits, now: this.deps.clock() },
+            {
+              db: this.deps.db,
+              trader: this.trader,
+              limits: this.deps.limits,
+              now: this.deps.clock(),
+              remindersEnabled: this.deps.remindersEnabled ?? true,
+            },
             call.name,
             call.input,
           );

@@ -251,7 +251,7 @@ export async function runTool(ctx: ToolContext, tool: string, raw: unknown): Pro
       }
 
       const goodsSaid = input.quantity ? `${input.quantity} ${input.item}` : input.item;
-      const number = phone ? ` Their number ends ${lastDigits(phone)}.` : "";
+      const number = phone ? `, number ending ${lastDigits(phone)}` : "";
       return {
         kind: "confirm",
         action: {
@@ -264,7 +264,7 @@ export async function runTool(ctx: ToolContext, tool: string, raw: unknown): Pro
           amountKobo: String(kobo),
           dueDate,
         },
-        readback: `${spokenName} owes you ${amountSpoken(kobo)} for ${goodsSaid}, due ${speakDate(dueDate)}.${number} Should I save it?`,
+        readback: `${spokenName} owes you ${amountSpoken(kobo)} for ${goodsSaid}, due ${speakDate(dueDate)}${number}. Should I save it?`,
         mustHear: [amountSpoken(kobo), speakDate(dueDate)],
       };
     }

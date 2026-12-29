@@ -88,7 +88,7 @@ export class TraderSession {
     if (text.trim() === "*") {
       const code = await issueWebCode(this.deps.db, this.trader.id, this.deps.clock());
       const spoken = code.split("").join(" ");
-      return { say: `Your web code is ${spoken}. Again, ${spoken}. It works once, for ten minutes.` };
+      return { say: `Your web code is ${spoken}, once more, ${spoken}. It works once, for ten minutes.` };
     }
 
     let note = "";

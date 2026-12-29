@@ -141,7 +141,7 @@ export class ReminderSession {
     if (isThem) {
       this.stage = "talking";
       const due = this.dueDate ? `, due ${speakDate(this.dueDate)}` : "";
-      const say = `Thank you. ${this.traderName} has recorded a balance of ${formatNaira(this.owedKobo)} for you${due}. When do you expect to pay?`;
+      const say = `Thank you, ${this.traderName} has recorded a balance of ${formatNaira(this.owedKobo)} for you${due}. When do you expect to pay?`;
       this.history.push({ role: "user", text: "(The person confirmed who they are.)" }, { role: "assistant", text: say });
       return this.speak(say);
     }

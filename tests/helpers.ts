@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { createDb } from "../src/db/client.js";
+import type { Completion, LlmProvider, Message } from "../src/llm/provider.js";
 import type { ReminderLimits } from "../src/reminders/policy.js";
 
 try {
@@ -31,3 +32,23 @@ export const limitsFor = (...allowedNumbers: string[]): ReminderLimits => ({
 
 /** A Tuesday morning in Lagos; calls are allowed. */
 export const NOW = new Date("2026-12-29T10:00:00+01:00");
+
+/** A model that returns exactly what the test says it returns. */
+export function scriptedLlm(...steps: (Completion | Error)[]) {
+  const requests: { system: string; tools: string[]; messages: Message[] }[] = [];
+  let n = 0;
+  const llm: LlmProvider = {
+    async complete({ system, tools, messages }) {
+      requests.push({ system, tools: tools.map((t) => t.name), messages: structuredClone(messages) });
+      const step = steps.shift();
+      if (!step) throw new Error("unexpected model request");
+      if (step instanceof Error) throw step;
+      return step;
+    },
+  };
+  const tool = (name: string, input: Record<string, unknown>): Completion => ({
+    text: "",
+    toolCalls: [{ id: `t${++n}`, name, input }],
+  });
+  return { llm, requests, steps, tool };
+}

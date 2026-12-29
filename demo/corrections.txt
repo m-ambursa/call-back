@@ -1,0 +1,10 @@
+# A misheard amount, corrected before saving
+Musa took two bags of rice on credit, 116,000 naira. He'll pay Friday.
+No, it's 160,000 naira
+yes
+# The caller says no
+I sold three cartons of milk for 45,000 naira
+no
+# The call drops before confirmation
+Ngozi took one bag of beans on credit, 70,000 naira, she will pay tomorrow
+/hangup

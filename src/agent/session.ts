@@ -39,6 +39,7 @@ interface Trader {
   name: string;
   phone: string;
   pinHash: string | null;
+  demo: boolean;
 }
 
 export class TraderSession {

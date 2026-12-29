@@ -9,7 +9,7 @@ const AUTH = "test-auth-token";
 const BASE = "https://callbook.test";
 const RELAY = "wss://callbook.test/twilio/relay";
 const config = (enrol: boolean) => ({
-  twilio: { accountSid: "AC_test", authToken: AUTH, publicUrl: BASE },
+  twilio: { accountSid: "AC_test", authToken: AUTH, publicUrl: BASE, phoneNumber: undefined },
   voice: { language: "en-US", voice: undefined, silenceMs: 60_000, maxSeconds: 600 },
   demo: { enrol, maxTraders: 1_000_000 },
 });

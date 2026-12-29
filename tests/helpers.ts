@@ -28,6 +28,7 @@ export const limitsFor = (...allowedNumbers: string[]): ReminderLimits => ({
   perTraderPerHour: 5,
   perTraderPerDay: 20,
   maxCallSeconds: 180,
+  globalPerDay: 1_000_000,
 });
 
 /** A Tuesday morning in Lagos; calls are allowed. */

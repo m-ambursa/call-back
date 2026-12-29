@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { type Deps, TraderSession } from "../agent/session.js";
 import type { Turn } from "../agent/speech.js";
+import { ReminderSession } from "../reminders/session.js";
 
 const incoming = z.discriminatedUnion("type", [
   z.object({
@@ -27,12 +28,28 @@ const SETUP_DEADLINE_MS = 10_000;
 export const speechMs = (text: string): number =>
   500 + (text.length + 2 * (text.match(/\d/g)?.length ?? 0)) * 70;
 
+/** Who a one-time token belongs to. */
+export type Claim = { kind: "trader"; phone: string } | { kind: "reminder"; reminderCallId: string };
+
+interface Conversation {
+  hear(text: string): Promise<Turn>;
+  silence(): Promise<Turn>;
+  interrupted(heard: string): void;
+  hangUp(): Promise<void>;
+}
+
+/** Long enough for the trader's line to be free again. */
+const REDIAL_PAUSE_MS = 3000;
+
 export interface RelayOptions {
   accountSid: string;
   silenceMs: number;
   maxSeconds: number;
-  /** Returns the caller's number if the one-time token belongs to this call. */
-  claim: (token: string, callSid: string) => string | null;
+  /** Returns who is on the line if the one-time token belongs to this call. */
+  claim: (token: string, callSid: string) => Claim | null;
+  /** Places a confirmed reminder call. */
+  dial?: ((reminderCallId: string) => Promise<void>) | undefined;
+  redialPauseMs?: number;
   speechMs?: (text: string) => number;
 }
 
@@ -42,7 +59,10 @@ export interface Socket {
 }
 
 export class RelayCall {
-  private session: TraderSession | null = null;
+  private session: Conversation | null = null;
+  private callerPhone: string | null = null;
+  /** A reminder to the trader's own number, placed once they have hung up. */
+  private dialAfterHangUp: string | null = null;
   private started = false;
   private ended = false;
   private closed = false;
@@ -73,17 +93,26 @@ export class RelayCall {
       this.started = true;
       this.clear("setup");
       const token = message.customParameters?.token ?? "";
-      const phone = message.accountSid === this.options.accountSid ? this.options.claim(token, message.callSid) : null;
-      if (!phone) {
+      const claim = message.accountSid === this.options.accountSid ? this.options.claim(token, message.callSid) : null;
+      if (!claim) {
         this.deps.log?.("rejected a relay session with no valid call token");
         this.socket.close();
         return;
       }
       this.enqueue(async () => {
-        const result = await TraderSession.start(this.deps, phone);
-        if (!result) return this.socket.close();
+        let result: { session: Conversation; turn: Turn };
+        let seconds = this.options.maxSeconds;
+        if (claim.kind === "trader") {
+          const started = await TraderSession.start(this.deps, claim.phone);
+          if (!started) return this.socket.close();
+          this.callerPhone = claim.phone;
+          result = started;
+        } else {
+          result = await ReminderSession.start(this.deps, claim.reminderCallId);
+          seconds = this.deps.limits.maxCallSeconds;
+        }
         this.session = result.session;
-        this.after("limit", this.options.maxSeconds * 1000, () => this.timeUp());
+        this.after("limit", seconds * 1000, () => this.timeUp());
         this.say(result.turn);
       });
       return;
@@ -120,7 +149,12 @@ export class RelayCall {
       this.closed = true;
       this.clearAll();
       // Queued behind any turn in progress, so whatever it prepared is cancelled too.
-      this.enqueue(async () => this.session?.hangUp());
+      this.enqueue(async () => {
+        await this.session?.hangUp();
+        const reminder = this.dialAfterHangUp;
+        this.dialAfterHangUp = null;
+        if (reminder) setTimeout(() => void this.place(reminder), this.options.redialPauseMs ?? REDIAL_PAUSE_MS);
+      });
     }
     return this.queue;
   }
@@ -138,8 +172,26 @@ export class RelayCall {
       if (!this.session || this.ended) return;
       // Said before our latest reply went out, so it cannot be a yes to it.
       if (spokenAfter < this.replies) this.session.interrupted("");
-      this.say(await this.session.hear(text));
+      const turn = await this.session.hear(text);
+      if (!turn.dial) return this.say(turn);
+      if (turn.dial.phone === this.callerPhone) {
+        this.dialAfterHangUp = turn.dial.reminderCallId;
+        return this.say({ say: `${turn.say} Please hang up so the call can come through.` });
+      }
+      this.say(turn);
+      if (!(await this.place(turn.dial.reminderCallId))) this.say({ say: "Sorry, I couldn't place that call." });
     });
+  }
+
+  private async place(reminderCallId: string): Promise<boolean> {
+    try {
+      if (!this.options.dial) throw new Error("no dialler");
+      await this.options.dial(reminderCallId);
+      return true;
+    } catch (error) {
+      this.deps.log?.(`could not place a reminder call: ${(error as Error).message}`);
+      return false;
+    }
   }
 
   private say(turn: Turn): void {
@@ -178,7 +230,7 @@ export class RelayCall {
         await task();
       } catch (error) {
         this.deps.log?.(`relay turn failed: ${(error as Error).message}`);
-        this.say({ say: "Sorry, something went wrong. Please call again.", end: true });
+        this.say({ say: "Sorry, something went wrong. Goodbye.", end: true });
       }
     });
   }

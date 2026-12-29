@@ -7,10 +7,10 @@ import type { Db } from "./client.js";
 export const DEMO_NAME = "Demo Stores";
 
 export async function enrolDemoTrader(db: Db, phone: string, maxTraders: number, now: Date): Promise<boolean> {
-  if ((await db.trader.count({ where: { name: DEMO_NAME } })) >= maxTraders) return false;
+  if ((await db.trader.count({ where: { demo: true } })) >= maxTraders) return false;
   const today = lagosClock(now).date;
   await db.$transaction(async (tx) => {
-    const trader = await tx.trader.create({ data: { name: DEMO_NAME, phone } });
+    const trader = await tx.trader.create({ data: { name: DEMO_NAME, phone, demo: true } });
     for (const [name, naira, days] of [
       ["Ada Okafor", 15_000, 3],
       ["Tunde Bello", 42_000, 10],

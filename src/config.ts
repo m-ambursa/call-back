@@ -22,7 +22,8 @@ export function loadServerConfig() {
     if (!value) throw new Error(`${name} is not set. See .env.example.`);
     return value;
   };
-  const publicUrl = required("PUBLIC_BASE_URL").replace(/\/+$/, "");
+  // Render sets RENDER_EXTERNAL_URL itself.
+  const publicUrl = (process.env.PUBLIC_BASE_URL || required("RENDER_EXTERNAL_URL")).replace(/\/+$/, "");
   if (!publicUrl.startsWith("https://")) throw new Error("PUBLIC_BASE_URL must start with https://");
   return {
     ...loadConfig(),
@@ -31,7 +32,12 @@ export function loadServerConfig() {
       accountSid: required("TWILIO_ACCOUNT_SID"),
       authToken: required("TWILIO_AUTH_TOKEN"),
       publicUrl,
+      /** Our Twilio number. Without it, reminder calls stay switched off. */
+      phoneNumber: process.env.TWILIO_PHONE_NUMBER
+        ? (normalisePhone(process.env.TWILIO_PHONE_NUMBER) ?? undefined)
+        : undefined,
     },
+    sessionSecret: process.env.SESSION_SECRET || undefined,
     voice: {
       language: process.env.VOICE_LANGUAGE || "en-US",
       voice: process.env.VOICE_ID || undefined,
@@ -56,6 +62,7 @@ export function loadConfig() {
     perTraderPerHour: positive("REMINDERS_PER_TRADER_PER_HOUR", 5),
     perTraderPerDay: positive("REMINDERS_PER_TRADER_PER_DAY", 20),
     maxCallSeconds: positive("MAX_CALL_SECONDS", 180),
+    globalPerDay: positive("REMINDERS_GLOBAL_PER_DAY", 50),
   };
   return { databaseUrl, model: process.env.LLM_MODEL || "claude-haiku-5-5", limits };
 }

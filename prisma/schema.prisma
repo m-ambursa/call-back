@@ -43,6 +43,7 @@ enum CallOutcome {
   OPTED_OUT
   WRONG_PERSON
   UNCLEAR
+  FAILED
 }
 
 model Trader {
@@ -50,6 +51,8 @@ model Trader {
   name           String
   phone          String    @unique
   pinHash        String?
+  /// Auto-enrolled demo callers. They can only have reminder calls placed to themselves.
+  demo           Boolean   @default(false)
   pinFailures    Int       @default(0)
   pinLockedUntil DateTime?
   createdAt      DateTime  @default(now())

@@ -22,7 +22,7 @@ async function connect(
     accountSid: "AC_test",
     silenceMs: options.silenceMs ?? 60_000,
     maxSeconds: options.maxSeconds ?? 600,
-    claim: (token) => (token === "good" ? trader.phone : null),
+    claim: (token) => (token === "good" ? { kind: "trader", phone: trader.phone } : null),
     speechMs: () => 0,
   });
   const send = (message: object) => call.receive(JSON.stringify(message));

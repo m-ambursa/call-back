@@ -70,7 +70,10 @@ export const TOOLS: ToolSpec[] = [
     description: "Phone a customer to remind them about their debt.",
     inputSchema: {
       type: "object",
-      properties: { ...who, phone: { type: "string", description: "Only if the caller gave a number" } },
+      properties: {
+        ...who,
+        phone: { type: "string", description: "Only if the caller gave a number. 'me' if they say to use their own." },
+      },
       required: ["customer_name"],
     },
   },
@@ -114,7 +117,7 @@ export type Outcome =
 
 export interface ToolContext {
   db: Db;
-  trader: { id: string; phone: string };
+  trader: { id: string; phone: string; demo: boolean };
   limits: ReminderLimits;
   now: Date;
   remindersEnabled: boolean;
@@ -306,7 +309,8 @@ export async function runTool(ctx: ToolContext, tool: string, raw: unknown): Pro
       if ("none" in found) return { kind: "say", text: `I have no customer called ${input.customer_name}.` };
       const debtor = (await listDebtors(ctx.db, ctx.trader.id)).find((d) => d.customerId === found.customer.id);
       if (!debtor) return { kind: "say", text: `${display(found.customer)} doesn't owe you anything.` };
-      const phone = input.phone ? normalisePhone(input.phone) : debtor.phone;
+      const own = /^(me|mine|my (own )?(number|phone))$/i.test(input.phone ?? "");
+      const phone = own ? ctx.trader.phone : input.phone ? normalisePhone(input.phone) : debtor.phone;
       if (!phone) return { kind: "say", text: `What is ${debtor.name}'s phone number?` };
       const refusal = await checkReminder(ctx.db, ctx.limits, ctx.trader, phone, ctx.now);
       if (refusal) return { kind: "say", text: REFUSALS[refusal] };

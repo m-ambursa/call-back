@@ -19,6 +19,7 @@ enum PendingKind {
   DEBT
   PAYMENT
   REMINDER_CALL
+  PROMISE
 }
 
 enum PendingStatus {

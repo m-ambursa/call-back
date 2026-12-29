@@ -1,0 +1,1 @@
+ALTER TYPE "PendingKind" ADD VALUE 'PROMISE';

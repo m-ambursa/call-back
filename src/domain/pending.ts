@@ -5,7 +5,7 @@
 import type { Db, Tx } from "../db/client.js";
 import { checkReminder, type ReminderLimits, type Refusal } from "../reminders/policy.js";
 import { type CustomerRef, ensureCustomer, postDebt, postPayment, postSale } from "./ledger.js";
-import type { LocalDate } from "./dates.js";
+import { type LocalDate, toUtc } from "./dates.js";
 
 export const PENDING_TTL_MS = 5 * 60_000;
 
@@ -23,7 +23,9 @@ export type Action =
       dueDate: LocalDate;
     }
   | { kind: "PAYMENT"; customerId: string; customerName: string; amountKobo: string }
-  | { kind: "REMINDER_CALL"; customerId: string; customerName: string; phone: string };
+  | { kind: "REMINDER_CALL"; customerId: string; customerName: string; phone: string }
+  /** What a debtor said they would pay. It is a note on the call, never a ledger entry. */
+  | { kind: "PROMISE"; reminderCallId: string; amountKobo: string; date: LocalDate };
 
 export interface Owner {
   traderId: string;
@@ -111,6 +113,19 @@ async function apply(
     case "PAYMENT":
       await postPayment(tx, traderId, action.customerId, BigInt(action.amountKobo), pendingActionId);
       return { ok: true, action };
+    case "PROMISE": {
+      const saved = await tx.reminderCall.updateMany({
+        where: { id: action.reminderCallId, traderId, status: { not: "ENDED" } },
+        data: {
+          status: "ENDED",
+          outcome: "PROMISED",
+          promisedKobo: BigInt(action.amountKobo),
+          promisedDate: toUtc(action.date),
+          endedAt: now,
+        },
+      });
+      return saved.count === 1 ? { ok: true, action } : { ok: false, reason: "gone" };
+    }
     case "REMINDER_CALL": {
       const trader = await tx.trader.findUniqueOrThrow({ where: { id: traderId } });
       const refusal = await checkReminder(tx, limits, trader, action.phone, now);

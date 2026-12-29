@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EntryType {
+  SALE
+  DEBT
+  PAYMENT
+  REVERSAL
+}
+
+enum PendingKind {
+  SALE
+  DEBT
+  PAYMENT
+  REMINDER_CALL
+}
+
+enum PendingStatus {
+  PENDING
+  COMMITTED
+  CANCELLED
+  SUPERSEDED
+  EXPIRED
+}
+
+enum CallStatus {
+  QUEUED
+  IN_PROGRESS
+  ENDED
+}
+
+enum CallOutcome {
+  PROMISED
+  DISPUTED
+  NO_ANSWER
+  OPTED_OUT
+  WRONG_PERSON
+  UNCLEAR
+}
+
+model Trader {
+  id             String    @id @default(uuid())
+  name           String
+  phone          String    @unique
+  pinHash        String?
+  pinFailures    Int       @default(0)
+  pinLockedUntil DateTime?
+  createdAt      DateTime  @default(now())
+
+  customers Customer[]
+  entries   LedgerEntry[]
+  pending   PendingAction[]
+  calls     ReminderCall[]
+}
+
+model Customer {
+  id        String   @id @default(uuid())
+  traderId  String
+  name      String
+  nameKey   String
+  label     String   @default("")
+  phone     String?
+  createdAt DateTime @default(now())
+
+  trader  Trader         @relation(fields: [traderId], references: [id])
+  entries LedgerEntry[]
+  calls   ReminderCall[]
+
+  @@unique([id, traderId])
+  @@unique([traderId, nameKey, label])
+}
+
+/// Append-only: a database trigger rejects UPDATE, DELETE and TRUNCATE.
+/// amountKobo is signed: sales and debts are positive, payments negative,
+/// and a reversal negates the entry it reverses.
+model LedgerEntry {
+  id              String    @id @default(uuid())
+  traderId        String
+  customerId      String?
+  type            EntryType
+  item            String
+  quantity        Int?
+  amountKobo      BigInt
+  dueDate         DateTime? @db.Date
+  reversesId      String?   @unique
+  pendingActionId String?   @unique
+  createdAt       DateTime  @default(now())
+
+  trader   Trader       @relation(fields: [traderId], references: [id])
+  customer Customer?    @relation(fields: [customerId, traderId], references: [id, traderId])
+  reverses LedgerEntry? @relation("reversal", fields: [reversesId], references: [id])
+  reversal LedgerEntry? @relation("reversal")
+
+  @@index([traderId, customerId])
+}
+
+model PendingAction {
+  id         String        @id @default(uuid())
+  traderId   String
+  sessionId  String
+  kind       PendingKind
+  payload    Json
+  status     PendingStatus @default(PENDING)
+  expiresAt  DateTime
+  createdAt  DateTime      @default(now())
+  resolvedAt DateTime?
+
+  trader Trader @relation(fields: [traderId], references: [id])
+
+  @@index([traderId, sessionId, status])
+}
+
+model ReminderCall {
+  id           String       @id @default(uuid())
+  traderId     String
+  customerId   String
+  phone        String
+  callSid      String?      @unique
+  status       CallStatus   @default(QUEUED)
+  outcome      CallOutcome?
+  promisedDate DateTime?    @db.Date
+  promisedKobo BigInt?
+  createdAt    DateTime     @default(now())
+  endedAt      DateTime?
+
+  trader   Trader   @relation(fields: [traderId], references: [id])
+  customer Customer @relation(fields: [customerId, traderId], references: [id, traderId])
+
+  @@index([traderId, createdAt])
+  @@index([phone, createdAt])
+}
+
+/// Applies across all traders.
+model OptOut {
+  phone     String   @id
+  createdAt DateTime @default(now())
+}

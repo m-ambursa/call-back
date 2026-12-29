@@ -8,6 +8,7 @@ import { maskPhone } from "../domain/phone.js";
 import type { LlmProvider, Message, ToolResult } from "../llm/provider.js";
 import { REFUSALS, type ReminderLimits } from "../reminders/policy.js";
 import { spokenDigits, verifyPin } from "./pin.js";
+import { issueWebCode } from "../web/auth.js";
 import { toSpeech, type Turn } from "./speech.js";
 import { runTool, TOOLS, type Outcome } from "./tools.js";
 
@@ -82,6 +83,13 @@ export class TraderSession {
     this.silences = 0;
     if (this.needsPin) return this.checkPin(text);
     if (!text.trim() && !this.waiting) return { say: "Sorry, I didn't catch that. Please say it again." };
+
+    // Keypad only. The code is kept out of the model's history.
+    if (text.trim() === "*") {
+      const code = await issueWebCode(this.deps.db, this.trader.id, this.deps.clock());
+      const spoken = code.split("").join(" ");
+      return { say: `Your web code is ${spoken}. Again, ${spoken}. It works once, for ten minutes.` };
+    }
 
     let note = "";
     if (this.waiting) {

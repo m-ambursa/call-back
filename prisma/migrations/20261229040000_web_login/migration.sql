@@ -1,0 +1,4 @@
+ALTER TABLE "Trader"
+  ADD COLUMN "webCodeHash" TEXT,
+  ADD COLUMN "webCodeExpires" TIMESTAMP(3),
+  ADD COLUMN "webCodeFailures" INTEGER NOT NULL DEFAULT 0;

@@ -34,7 +34,8 @@ beforeAll(async () => {
     {
       twilio: { accountSid: "AC_test", authToken: AUTH, publicUrl: BASE, phoneNumber: "+15005550006" },
       voice: { language: "en-US", voice: undefined, silenceMs: 60_000, maxSeconds: 600 },
-      demo: { enrol: false, maxTraders: 1 },
+      sessionSecret: undefined,
+  demo: { enrol: false, maxTraders: 1 },
     },
     calls,
   );

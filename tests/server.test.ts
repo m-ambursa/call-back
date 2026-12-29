@@ -11,6 +11,7 @@ const RELAY = "wss://callbook.test/twilio/relay";
 const config = (enrol: boolean) => ({
   twilio: { accountSid: "AC_test", authToken: AUTH, publicUrl: BASE, phoneNumber: undefined },
   voice: { language: "en-US", voice: undefined, silenceMs: 60_000, maxSeconds: 600 },
+  sessionSecret: undefined,
   demo: { enrol, maxTraders: 1_000_000 },
 });
 const deps = () => ({ db, llm: scriptedLlm().llm, limits: limitsFor(), clock: () => NOW });

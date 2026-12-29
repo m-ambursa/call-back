@@ -127,6 +127,7 @@ export class RelayCall {
       case "dtmf":
         this.clear("silence");
         if (message.digit === "#") return this.flushDigits();
+        if (message.digit === "*") return this.heard("*");
         if (/^\d$/.test(message.digit)) {
           this.digits += message.digit;
           this.after("digits", DIGIT_PAUSE_MS, () => this.flushDigits());

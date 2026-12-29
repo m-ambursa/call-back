@@ -10,10 +10,11 @@ import { listCustomers } from "../domain/ledger.js";
 import { maskPhone, normalisePhone } from "../domain/phone.js";
 import { type CallsApi, createDialler } from "./dialler.js";
 import { type Claim, RelayCall } from "./relay.js";
+import { registerWeb } from "../web/routes.js";
 
 const TOKEN_TTL_MS = 2 * 60_000;
 
-type AppConfig = Pick<ServerConfig, "twilio" | "voice" | "demo">;
+type AppConfig = Pick<ServerConfig, "twilio" | "voice" | "demo" | "sessionSecret">;
 
 export async function buildApp(baseDeps: Deps, config: AppConfig, calls?: CallsApi) {
   const { accountSid, authToken, publicUrl, phoneNumber } = config.twilio;
@@ -81,6 +82,13 @@ export async function buildApp(baseDeps: Deps, config: AppConfig, calls?: CallsA
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
 
   app.get("/health", async () => ({ ok: true }));
+  await registerWeb(app, {
+    db: deps.db,
+    // Without a set secret, a restart signs everyone out.
+    secret: config.sessionSecret ?? randomBytes(32).toString("hex"),
+    clock: deps.clock,
+    secure: publicUrl.startsWith("https://"),
+  });
 
   app.post("/twilio/voice", async (request, reply) => {
     if (!signedPost(request)) return reply.code(403).send("Forbidden");

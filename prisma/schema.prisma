@@ -53,6 +53,10 @@ model Trader {
   pinHash        String?
   /// Auto-enrolled demo callers. They can only have reminder calls placed to themselves.
   demo           Boolean   @default(false)
+  /// One-time code for signing in to the web page.
+  webCodeHash     String?
+  webCodeExpires  DateTime?
+  webCodeFailures Int       @default(0)
   pinFailures    Int       @default(0)
   pinLockedUntil DateTime?
   createdAt      DateTime  @default(now())

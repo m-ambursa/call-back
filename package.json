@@ -16,7 +16,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "serve": "tsx src/server/main.ts",
-    "trader": "tsx src/admin/trader.ts"
+    "trader": "tsx src/admin/trader.ts",
+    "web": "tsx src/web/main.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
